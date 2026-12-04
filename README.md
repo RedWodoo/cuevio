@@ -78,7 +78,8 @@ The same folder keeps playback preferences in **settings.json**.
 
 | Symptom | What to check |
 | --- | --- |
-| Chrome opens but sign-in fails | Choose **4 / setup** and save your current KBTU credentials. |
+| KBTU rejects the login or password | Choose **4 / setup** and save your current KBTU credentials. |
+| KBTU requires a password change | Change the password on the official KBTU sign-in page, then save it in Cuevio with **4 / setup**. |
 | Cuevio reports `Locator.press` while opening the course | [Update](#update) to v0.4.4 or newer. |
 | A lecture is missing | Use check mode to see its status or opening date in UniNet. |
 | Playback stops after a position jump | The log records the before and after positions and elapsed time. Restart the queue to load the latest progress saved by UniNet. |

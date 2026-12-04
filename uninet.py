@@ -35,6 +35,9 @@ from uninet_settings import COURSE_CODE, COURSE_NAME, Preferences, load_preferen
 
 PORTAL = "https://uninet.kbtu.kz"
 SSO = "https://key.kbtu.kz"
+SSO_SIGN_IN_REJECTED = re.compile(
+    r"invalid (?:username|password|credentials)|(?:неверн|неправильн)\w* (?:имя|логин|парол)", re.I
+)
 MATERIALS_PATH = "/student/course-materials"
 VAULT_SERVICE = "KBTU UniNet Physics I"
 VAULT_ENTRY = "portal"
@@ -229,6 +232,15 @@ def click(locator, scope, timeout=9000):
         locator.click(timeout=timeout)
 
 
+def check_sign_in_response(page):
+    if origin(page.url) != SSO:
+        return
+    if page.locator("#password-new, #password-confirm").first.is_visible():
+        raise UniNetError("KBTU требует сменить пароль. Сначала обнови его на сайте KBTU, затем в меню 4 / setup.")
+    if SSO_SIGN_IN_REJECTED.search(page.locator("body").inner_text(timeout=4000)):
+        raise UniNetError("KBTU отклонил логин или пароль. Обнови данные в меню 4 / setup.")
+
+
 def sign_in(page, credentials):
     page.goto(f"{PORTAL}/login", wait_until="domcontentloaded")
     label = re.compile(r"^(?:Sign in with KBTU|Войти через КБТУ|Войти через KBTU)$", re.I)
@@ -251,6 +263,7 @@ def sign_in(page, credentials):
         )
         if at_student_portal(page.url):
             return
+        check_sign_in_response(page)
         form = page.locator("form").filter(has=page.locator("#password"))
         form.wait_for(timeout=15000)
         action = form.get_attribute("action")
@@ -259,6 +272,8 @@ def sign_in(page, credentials):
         form.locator("#username").fill(credentials["username"])
         form.locator("#password").fill(credentials["password"])
         form.locator("#kc-login").click()
+        page.wait_for_load_state("domcontentloaded", timeout=15000)
+        check_sign_in_response(page)
         page.wait_for_url(at_student_portal, wait_until="domcontentloaded", timeout=45000)
     except BrowserError:
         raise UniNetError(
