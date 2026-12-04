@@ -27,7 +27,7 @@ from uninet_settings import COURSE_NAME, DATA_DIR
 
 
 NAME = "Cuevio"
-VERSION = "0.4.3"
+VERSION = "0.4.4"
 REPOSITORY_URL = "https://github.com/RedWodoo/cuevio"
 LOG_PATH = DATA_DIR / "logs" / "uninet.log"
 
@@ -52,7 +52,7 @@ _WORDMARK = (
 )
 _MODES = {
     "menu": ("ГЛАВНОЕ МЕНЮ", f"Очередь видеолекций KBTU UniNet  ·  {COURSE_NAME}"),
-    "setup": ("НАСТРОЙКА", "Сохрани данные для входа в KBTU UniNet."),
+    "setup": ("ВХОД KBTU", "Сохрани или обнови логин и пароль KBTU UniNet."),
     "check": ("ПРОВЕРКА", "Проверь, какие ролики UniNet уже засчитал."),
     "play": ("ПРОСМОТР", f"{COURSE_NAME}  /  По порядку  /  1×"),
 }

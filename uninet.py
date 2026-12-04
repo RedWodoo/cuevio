@@ -145,12 +145,31 @@ class QueueItem:
         return max(0, self.duration - self.position) if self.duration is not None else None
 
 
+def read_credentials(vault):
+    saved = vault.get_password(VAULT_SERVICE, VAULT_ENTRY)
+    if not saved:
+        return None
+    try:
+        credentials = json.loads(saved)
+    except json.JSONDecodeError:
+        return None
+    if isinstance(credentials, dict) and all(
+        isinstance(credentials.get(field), str) and credentials[field]
+        for field in ("username", "password")
+    ):
+        return credentials
+    return None
+
+
 def setup_credentials(vault):
     if not sys.stdin.isatty():
         raise UniNetError("Открой настройку в консоли Windows для скрытого ввода пароля.")
+    saved = read_credentials(vault)
+    previous_username = saved["username"] if saved else ""
+    prompt = "Логин или почта KBTU (Enter — оставить текущий): " if previous_username else "Логин или почта KBTU: "
     username = ""
     while not username:
-        username = input("Логин или почта KBTU: ").strip()
+        username = input(prompt).strip() or previous_username
     password = ""
     while not password:
         if sys.version_info >= (3, 14):
@@ -243,7 +262,8 @@ def sign_in(page, credentials):
         page.wait_for_url(at_student_portal, wait_until="domcontentloaded", timeout=45000)
     except BrowserError:
         raise UniNetError(
-            "Вход в KBTU не завершился. Проверь пароль и сообщения на странице входа."
+            "Вход в KBTU не завершился. Проверь сообщения на странице входа. "
+            "Если пароль изменился, сохрани новый в меню 4 / setup."
         ) from None
 
 
@@ -275,10 +295,19 @@ def show_weeks(page):
 
 
 def list_weeks(page):
-    weeks = [int(WEEK_NAME.match(name.strip())[1]) for name in show_weeks(page).all_inner_texts()]
-    picker = week_picker(page)
-    picker.press("Escape")
-    expect(picker).to_have_attribute("aria-expanded", "false", timeout=3500)
+    options = show_weeks(page)
+    weeks = [int(WEEK_NAME.match(name.strip())[1]) for name in options.all_inner_texts()]
+    # A modal list can hide its trigger from the accessibility tree. Send Escape
+    # to the focused control in the list and wait for the options to disappear.
+    page.keyboard.press("Escape")
+    try:
+        options.first.wait_for(state="hidden", timeout=1500)
+    except BrowserTimeout:
+        try:
+            click(week_picker(page), page, timeout=3500)
+            options.first.wait_for(state="hidden", timeout=3500)
+        except BrowserTimeout:
+            raise UniNetError("Не удалось закрыть список недель. Закрой его в Chrome и запусти снова.") from None
     return list(dict.fromkeys(weeks))
 
 
@@ -676,10 +705,9 @@ def run_action(mode, vault, control):
         if mode == "setup":
             setup_credentials(vault)
             return 0
-        saved = vault.get_password(VAULT_SERVICE, VAULT_ENTRY)
-        if not saved:
-            raise UniNetError("Сначала настрой вход через меню или команду run-uninet.cmd --setup.")
-        credentials = json.loads(saved)
+        credentials = read_credentials(vault)
+        if not credentials:
+            raise UniNetError("Сохрани данные для входа в меню 4 / setup или через run-uninet.cmd --setup.")
         chat = mode == "play" and interactive_terminal()
 
         def action():
@@ -747,7 +775,7 @@ def run_menu(vault, preferences):
             ("1 / play", "Начать просмотр"),
             ("2 / check", "Проверить прогресс"),
             ("3 / settings", f"Настройки · {sound} · {scope}"),
-            ("4 / setup", "Настроить вход"),
+            ("4 / setup", "Обновить логин или пароль KBTU"),
             ("5 / support", "Поддержка"),
             ("6 / course", f"Выбрать предмет · {COURSE_NAME}"),
             ("0 / exit", "Выход"),
@@ -793,7 +821,7 @@ def main():
     vault = WinVaultKeyring()
     try:
         control = PlaybackControl(preferences)
-        if mode != "setup" and interactive and not vault.get_password(VAULT_SERVICE, VAULT_ENTRY):
+        if mode != "setup" and interactive and not read_credentials(vault):
             log("Первый запуск. Сначала настрой вход в KBTU UniNet.")
             result = run_action("setup", vault, control)
             if result:
