@@ -27,7 +27,7 @@ from uninet_settings import COURSE_NAME, DATA_DIR
 
 
 NAME = "Cuevio"
-VERSION = "0.4.5"
+VERSION = "0.4.6"
 REPOSITORY_URL = "https://github.com/RedWodoo/cuevio"
 LOG_PATH = DATA_DIR / "logs" / "uninet.log"
 

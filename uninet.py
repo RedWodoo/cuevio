@@ -337,9 +337,8 @@ def open_week(page, number):
 
 def lecture_cards(page):
     marker = page.get_by_text("Video lecture", exact=True)
-    marker.first.wait_for(timeout=20000)
-    cards = page.locator("main .glass-card").filter(has=marker)
-    cards.first.wait_for()
+    cards = page.locator("main").locator('[data-slot="card"], .glass-card').filter(has=marker)
+    cards.first.wait_for(timeout=20000)
     return cards.all()
 
 
